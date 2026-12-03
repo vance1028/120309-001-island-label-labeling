@@ -1,0 +1,170 @@
+{
+  "reads": [
+    {
+      "id": "r1",
+      "tag": "K",
+      "scope": "pack",
+      "at": 12
+    },
+    {
+      "id": "r2",
+      "tag": "K",
+      "scope": "queue",
+      "at": 11
+    },
+    {
+      "id": "r3",
+      "tag": "J",
+      "scope": "pack",
+      "at": 13
+    }
+  ],
+  "bindings": [
+    {
+      "id": "b1",
+      "item": "X",
+      "paper": "P0",
+      "tag": "K",
+      "active": [
+        2,
+        10
+      ]
+    },
+    {
+      "id": "b2",
+      "item": "Y",
+      "paper": "P1",
+      "tag": "K",
+      "active": [
+        12,
+        30
+      ]
+    }
+  ],
+  "orders": [
+    {
+      "id": "A",
+      "item": "X",
+      "desk": "island",
+      "at": 4
+    },
+    {
+      "id": "B",
+      "item": "Y",
+      "desk": "mainland",
+      "at": 10
+    },
+    {
+      "id": "A1",
+      "replaces": "A",
+      "status": "accepted",
+      "item": "S",
+      "at": 17
+    },
+    {
+      "id": "B1",
+      "replaces": "B",
+      "status": "requested",
+      "at": 18
+    }
+  ],
+  "handover": [
+    {
+      "id": "h1",
+      "item": "Y",
+      "order": "A",
+      "kind": "collected",
+      "desk": "island",
+      "at": 15
+    },
+    {
+      "id": "h2",
+      "item": "Y",
+      "order": "A",
+      "kind": "returned",
+      "desk": "island",
+      "at": 21
+    }
+  ],
+  "stock": [
+    {
+      "id": "S",
+      "grade": "replacement",
+      "arrived": 16
+    },
+    {
+      "id": "S2",
+      "grade": "replacement",
+      "arrived": 19,
+      "site": "mainland"
+    }
+  ],
+  "desks": [
+    {
+      "id": "island",
+      "mode": "whole-manifest"
+    },
+    {
+      "id": "mainland",
+      "mode": "entry"
+    }
+  ],
+  "manifests": [
+    {
+      "desk": "island",
+      "version": 1,
+      "issued": [
+        "A"
+      ],
+      "at": 4,
+      "kind": "active"
+    },
+    {
+      "desk": "island",
+      "version": 2,
+      "revoked": [
+        "A"
+      ],
+      "at": 15,
+      "kind": "received"
+    }
+  ],
+  "ferries": [
+    {
+      "id": "early",
+      "depart": 20,
+      "arrive": 25
+    },
+    {
+      "id": "late",
+      "depart": 26,
+      "arrive": 32
+    }
+  ],
+  "exchanges": [
+    {
+      "order": "A1",
+      "item": "S",
+      "site": "island",
+      "kind": "staged",
+      "at": 19
+    },
+    {
+      "order": "B1",
+      "acceptable": [
+        "replacement"
+      ],
+      "latest": 26,
+      "kind": "requested",
+      "at": 19
+    }
+  ],
+  "refunds": [
+    {
+      "order": "A",
+      "max": 8,
+      "paid": 3,
+      "at": 18
+    }
+  ]
+}
