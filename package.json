@@ -7,6 +7,11 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "terminal": "node tools/local-site.mjs inputs.json",
+    "serve": "node tools/correction-service.mjs inputs.json",
+    "scenario": "node tools/run-scenario.mjs",
+    "scenario:canonical": "node tools/run-scenario.mjs inputs.json",
+    "scenario:contention": "node tools/run-scenario.mjs profiles/contention.json"
   }
 }

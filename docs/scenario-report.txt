@@ -1,0 +1,295 @@
+==============================================================================
+剧本一：inputs.json 离岛 K 签复用错标（双端复核 · 晚班船追回 · 承诺保护 · 赔付结清）
+==============================================================================
+
+【1】射频读数与时标边界 K 并案（读到 ≠ 交付）
+  r1 tag=K scope=pack at=12 → seal-witness
+      读数时刻 12 落在绑定 b2 的启用窗 [12,30]，对应实物 Y / 纸签 P1
+      并案指向：binding=b2 item=Y paper=P1 order=B
+  r2 tag=K scope=queue at=11 → stale-reused-tag
+      读数时刻 11 处于 上一绑定 b1 窗止 10 与下一绑定 b2 窗起 12 之间；电子签已从回收外筐拆下待复用，scope=queue 为旧签/候件区目击，不是新包裹交付
+      并案指向：binding=b1 item=X paper=P0 order=A
+  r3 tag=J scope=pack at=13 → unbound-passive
+      标签 J 没有任何现场绑定记录；无源标识未证实绑到包裹，不产生交付效力
+  案件 CASE-K-BOUNDARY 状态=verified；独立复核端点=[island-terminal, land-pack]
+  并案结论：r2（11 分, queue）是复用旧签 K 在候件区的目击，对应上一段绑定，不能计为交付；r1（12 分, pack）与封箱绑定 b2 同窗，证实新包裹 Y/P1 的封装；柜台实物记录 h1：island 柜台按票 A 实领的实物是 Y，与预约 A 应寄物品 X 不一致，构成错标交付点
+  标签复用谱系：
+    b1: 标签 K → X/P0 窗[2,10] → order=A
+    b2: 标签 K → Y/P1 窗[12,30] → order=B
+
+【2】双端独立复核与线上核错
+  复核 rev-island-1 @16 端点=island-terminal：海岛柜台按 v1 整份名单交 A 票时，h1 实物扫描为 Y（应为 X/P0）；候件区 r2(K@11) 是拆下待复用的旧签，请求与封箱记录并案
+  复核 rev-land-1 @22 端点=land-pack：r1(K@12,pack) 与 b2[12,30] 同窗，证实 Y/P1/K 封箱；r3(J@13) 无绑定不生效；K 为 b1(X/P0,[2,10]) 拆下复用签
+  案件 CASE-K-BOUNDARY 已由 cs-online 在 22 完成线上核错（复核端点 2 个）
+
+【3】原实领人的明确送回点（核错前已下达）
+  → A（A 预约收件人）：离岛便民点·海岛柜台（1 号窗口）｜离岛码头便民服务点｜服务 08:00–18:00
+    方式：self-return / agent；错标件 Y 请送回上述柜台；h2 记录显示已于 21 分主动退回；该指引在案件线上核错之前发出
+
+【4】实物清点与当前持有链（谁实际持货）
+  清点 cnt-island-1 @22 柜台=island：Y=found@counter:island，S=found@stock:island，X=missing
+  清点 cnt-main-1 @22 柜台=mainland：S2=found@stock:mainland
+  · S：当前=收件人持有（预约 A1）；最近链 22:stock:pool→stock:island[cnt-island-1] | 24:stock:island→holder:order:A1[col-a-s]
+  · S2：当前=备用库存 mainland；最近链 19:unknown→stock:mainland[stock-S2] | 22:stock:mainland→stock:mainland[cnt-main-1]
+  · Y：当前=收件人持有（预约 B）；最近链 32:ferry:late→counter:mainland[hw-y-arr] | 33:counter:mainland→holder:order:B[col-b-y]
+  · X：当前=位置未知；最近链 
+  旧实领清单（永久保留，撤销不改事实）：
+    h1 @15 collected item=Y order=A desk=island src=profile
+    h2 @21 returned item=Y order=A desk=island src=profile
+    col-a-s @24 collected item=S order=A1 desk=island src=live
+    col-b-y @33 collected item=Y order=B desk=mainland src=live
+  柜台被拒动作（回连保留）：
+    REJ-10 @16 collected Y A 原因=DUPLICATE_VOUCHER_RESCAN
+
+【5】预约替换份额与具体承诺（哪份承诺已通知到人）
+  预约 A：免费替换份额 1，已耗 1，剩余 0；替换单=[A1]
+  预约 B：免费替换份额 1，已耗 0，剩余 1；替换单=[B1]
+  承诺 A1（替 A）：状态=fulfilled 指定实物=S 等级=- 最迟船次=- 通知@17 接受@17
+  承诺 B1（替 B）：状态=requested 指定实物=无（通用请求） 等级=replacement 最迟船次=26 通知@- 接受@-
+
+【6】赔付清单与可解释余额 / 下一笔具体份额
+  账户 A：额度 max=8 已真实支付 paid=8 余额 balance=0
+    - 份额 SEED-A-18：3 @18 [paid] 资料载明已真实支付
+    - 份额 A-R2-REM5：5 @34 [paid] 错标更正后结清剩余赔付份额
+
+【7】两个柜台：名单模式、版本启用与离线回连三分类
+  柜台 island mode=whole-manifest 清账=是@23 实启版本=3 整份名单=[A1] 条目=[空] 同步次数=2
+  柜台 mainland mode=entry 清账=是@23 实启版本=1 整份名单=[空] 条目=[B:upsert@v1] 同步次数=0
+  名单 island v1 资料kind=active（仅收到/未启用） issued=[A] revoked=[] entries=-
+  名单 island v2 资料kind=received（仅收到/未启用） issued=[] revoked=[A] entries=-
+  名单 mainland v1 资料kind=received → 已实启 issued=[] revoked=[] entries=[{"ticket":"B","op":"upsert","order":"B"}]
+  名单 island v3 资料kind=received → 已实启 issued=[A1] revoked=[] entries=-
+  回连包 sync-island-1 @23 @island：实领 1 / 归还 1 / 被拒 1 / 未写最终回执 0 / 去重 0
+      实领·isl-c1 Y A → matched-field-fact:h1
+      归还·isl-r1 Y A → matched-field-return:h2
+      被拒·isl-c2 Y A → DUPLICATE_VOUCHER_RESCAN
+  回连包 sync-island-1-replay @23 @island：实领 0 / 归还 0 / 被拒 0 / 未写最终回执 0 / 去重 3
+  客服清账闸口拦截：ticket:A @16 → COUNTER_UNSETTLED（柜台 island 尚未清账（离线动作未回连结清）；不得就同一物件、同一张票或同一份赔付额度再发一张可兑现的承诺）
+  客服清账闸口拦截：ticket:A @23 → TARGET_ALREADY_SETTLED（票/单 A 已有实领事实，旧票撤销不改变当时交过货，不能就同票再发承诺）
+
+【8】船期、锁定待运与半途交接 / 停船分支
+  船期 early：出发 20 → 到达 25
+  船期 late：出发 26 → 到达 32
+  交接单 tr-y-late：Y → late（recovery，单 B）状态=arrived 锁定@23
+      回执 dock @25 号=DOCK-Y-LATE-25 island-dock→ferry:late-crew 
+      回执 midway @29 号=MID-Y-LATE-29 midway-point-1→ferry:late 半途交接，船方与码头双签
+      回执 arrival @32 号=ARR-Y-LATE-32 ferry:late→counter:mainland 
+
+【9】运营每日核对（码头待转箱 / 柜台在途权益 / 客服费用）
+  @34 汇总：码头待转 0 箱，船上在途 0 箱；赔付授权 8，已付 8，可退余额 0
+    权益：A1 replacement-promise desk=island status=fulfilled item=S accepted=true
+    权益：B1 replacement-promise desk=mainland status=requested item=- accepted=false
+    权益：A1 pickup-collected desk=island status=in-recipient-hold item=S accepted=-
+    权益：B pickup-collected desk=mainland status=in-recipient-hold item=Y accepted=-
+    费用：A cap=8 paid=8 balance=0
+
+【10】重新联网后的实际领取裁决（一件已退、另一件丢失）
+◆ 裁决：预约 A（应寄 X，办理柜台 island，快照时刻 23）实际可领
+  - [已接受指定替件] S（承诺单 A1，accepted）：备用库存 island → 可凭承诺领取
+    已通知并接受的指定替件 S，份额已耗，具名锁定受保护
+  - [不可领] X 原件仍丢失：清点未找到，绑定窗结束后无封箱/交接记录，仍在追查
+◆ 裁决：预约 B（应寄 Y，办理柜台 mainland，快照时刻 32）实际可领
+  - [原件] Y：柜台 mainland → 现在可在本单柜台领取；船链 tr-y-late/late 状态 arrived，回执 dock:DOCK-Y-LATE-25、midway:MID-Y-LATE-29、arrival:ARR-Y-LATE-32
+    原件已在 mainland 柜台，凭有效票可领
+  - [通用补寄可选] B1：S2@mainland(同站)；最迟出发 26；需通知并接受
+    通用补寄可在同级库存中落实；最迟出发船次 26 分
+  - [受保护不可领] S → 属于承诺 A1（为 A，fulfilled）：已通知到人并获接受的指定替件，不得因系统重新对上号或同级库存调换而被本单领取
+
+【11】场景不变量核验
+  ✅ 未清账时客服重复发 A 票承诺被拦 —— COUNTER_UNSETTLED
+  ✅ 送回点指向 island 柜台且在核错前下达
+  ✅ r2 判为复用旧签 —— 读数时刻 11 处于 上一绑定 b1 窗止 10 与下一绑定 b2 窗起 12 之间；电子签已从回收外筐拆下待复用，scope=queue 为旧签/候件区目击，不是新包裹交付
+  ✅ r1 判为 Y/P1 封箱目击
+  ✅ r3/J 无源绑定不生效
+  ✅ 并案谱系为 b1(X/P0)+b2(Y/P1)
+  ✅ 两个端点独立复核后线上核错完成 —— island-terminal,land-pack
+  ✅ X 标记丢失
+  ✅ Y 清点后 custody 在 island 柜台
+  ✅ 海岛回连：实领与 h1 互证 —— [{"clientId":"isl-c1","kind":"collected","order":"A","ticket":"A","item":"Y","at":15,"reason":null,"receiptRef":"LOCAL-RCPT-island-isl-c1","reconciliation":"matched-field-fact:h1","handoverId":"h1"}]
+  ✅ 海岛回连：归还与 h2 互证
+  ✅ 海岛回连：重复扫描被拒单列
+  ✅ 回连同包重放全部幂等去重
+  ✅ 陆端条目名单启用 B
+  ✅ 老柜台 v2 单条撤回不可启用 —— WHOLE_LIST_REQUIRED
+  ✅ 清账后同票 A 仍不可再发承诺 —— TARGET_ALREADY_SETTLED
+  ✅ 老柜台 v3 整份名单=[A1] 替换 v1
+  ✅ A 赔付余额 = 8-3 = 5 且有下一笔具体份额 —— [{"shareId":"SEED-A-18","amount":3,"at":18,"source":"profile","reason":"资料载明已真实支付"},{"shareId":"A-NEXT-5","amount":5,"status":"available","reason":"接下来可办理的具体退款份额（余额）"}]
+  ✅ 出发前核对已含客服费用三账户汇总
+  ✅ A 的裁决：S 已接受指定且现在可领
+  ✅ A 已实际领到 S
+  ✅ A 的免费替换份额已耗
+  ✅ 已兑现给 A1 的 S 不能再分给 B1 —— PROMISE_PROTECTED
+  ✅ 核对可见 Y 在途且带半途回执
+  ✅ B 裁决：原件 Y 已到 mainland 柜台、凭 B 票可领
+  ✅ B 裁决：S2 作为通用补寄同站可选
+  ✅ B 裁决：S 列为 A1 已兑现/受保护件，B 不可跨领
+  ✅ A 裁决：其原件 X 仍丢失不可领（一退一丢中的“丢”）
+  ✅ B 已实际领到 Y
+  ✅ 同一实物不能因重新对上号被另一单领取 —— ALREADY_HANDED
+  ✅ A 赔付结清 8=3+5
+  ✅ 超过余额的退款被拒 —— REFUND_EXCEEDS_BALANCE
+  ✅ 终态核对费用汇总 授权8/已付8/余额0
+==============================================================================
+==============================================================================
+剧本二：第二套站点船期错标关系（单备用件争抢 · 离线三分类 · 停船分支 · 一退一丢裁决）
+资料档案：第二套演练资料：北屿/新港双柜台、单备用件争抢、停船转合规
+==============================================================================
+
+【1】射频读数与时标边界 K 并案（读到 ≠ 交付）
+  k2a tag=K2 scope=queue at=7 → stale-reused-tag
+      读数时刻 7 处于 上一绑定 cb1 窗止 6 与下一绑定 cb2 窗起 8 之间；电子签已从回收外筐拆下待复用，scope=queue 为旧签/候件区目击，不是新包裹交付
+      并案指向：binding=cb1 item=Q paper=PQ-077 order=C
+  k2b tag=K2 scope=pack at=8 → seal-witness
+      读数时刻 8 落在绑定 cb2 的启用窗 [8,24]，对应实物 R / 纸签 PR-088
+      并案指向：binding=cb2 item=R paper=PR-088 order=D
+  z9 tag=Z9 scope=pack at=9 → unbound-passive
+      标签 Z9 没有任何现场绑定记录；无源标识未证实绑到包裹，不产生交付效力
+  案件 CASE-K2-BOUNDARY 状态=verified；独立复核端点=[north-terminal, port-pack]
+  并案结论：k2a（7 分, queue）是复用旧签 K2 在候件区的目击，对应上一段绑定，不能计为交付；k2b（8 分, pack）与封箱绑定 cb2 同窗，证实新包裹 R/PR-088 的封装；柜台实物记录 ch1：north 柜台按票 C 实领的实物是 R，与预约 C 应寄物品 Q 不一致，构成错标交付点
+  标签复用谱系：
+    cb1: 标签 K2 → Q/PQ-077 窗[1,6] → order=C
+    cb2: 标签 K2 → R/PR-088 窗[8,24] → order=D
+
+【2】双端独立复核与线上核错
+  复核 rev-n-1 @15 端点=north-terminal：北屿 v1 名单 C 票实交实物 R(ch1)；R 已于 ch2 退回；K2@7 为旧签
+  复核 rev-p-1 @16 端点=port-pack：封箱链 cb2 证实 R/PR-088/K2@8；Q/PQ-077/K2 为 cb1[1,6] 旧绑定，纸签撕破但印号可读
+  案件 CASE-K2-BOUNDARY 已由 cs-online 在 19 完成线上核错（复核端点 2 个）
+
+【3】原实领人的明确送回点（核错前已下达）
+  → C（陈屿）：北屿便民柜台｜北屿码头便民点｜服务 08:00–18:00
+    方式：self-return / agent；陈屿已于 18 分自还 R（ch2）；该指引在案件线上核错之前发出
+
+【4】实物清点与当前持有链（谁实际持货）
+  清点 cnt-n-1 @19 柜台=north：R=found@counter:north，BK-1=found@stock:north-island，Q=missing
+  清点 cnt-p-1 @19 柜台=port：R=missing
+  · BK-1：当前=收件人持有（预约 C2）；最近链 19:stock:north-island→stock:north-island[cnt-n-1] | 16:stock:north-island→holder:order:C2[col-c2-bk1]
+  · BK-2：当前=备用库存 mainland；最近链 30:unknown→stock:mainland[stock-BK-2]
+  · BK-7：当前=码头待转区 north-island；最近链 9:stock:north-island→dock:north-island[tr-bk7-a] | 11:dock:north-island→dock:north-island[rtw-bk7]
+  · BK-8：当前=合规柜台 compliance；最近链 9:stock:north-island→dock:north-island[tr-bk8-a] | 11:dock:north-island→compliance:compliance[cmp-bk8]
+  · R：当前=收件人持有（预约 D）；最近链 26:ferry:boat-b→counter:port[hw-r-arr] | 27:counter:port→holder:order:D[col-d-r]
+  · Q：当前=位置未知；最近链 
+  旧实领清单（永久保留，撤销不改事实）：
+    ch1 @14 collected item=R order=C desk=north src=profile
+    ch2 @18 returned item=R order=C desk=north src=profile
+    col-c2-bk1 @16 collected item=BK-1 order=C2 desk=north src=live
+    col-d-r @27 collected item=R order=D desk=port src=live
+  柜台被拒动作（回连保留）：
+    REJ-7 @14 collected R C 原因=DUPLICATE_VOUCHER_RESCAN
+    REJ-10 @12 collected R D 原因=ITEM_NOT_PHYSICALLY_PRESENT
+
+【5】预约替换份额与具体承诺（哪份承诺已通知到人）
+  预约 C：免费替换份额 1，已耗 1，剩余 0；替换单=[C2]
+  预约 D：免费替换份额 1，已耗 0，剩余 1；替换单=[D2]
+  承诺 C2（替 C）：状态=fulfilled 指定实物=BK-1 等级=- 最迟船次=- 通知@11 接受@12
+  承诺 D2（替 D）：状态=waitlisted 指定实物=无（通用请求） 等级=replacement 最迟船次=20 通知@- 接受@-
+  等候 wl-d2-1：D2 第 1 位，ETA={"type":"stock-arrival","item":"BK-2","at":30,"site":"mainland"}
+  合规转办 cmp-bk8：BK-8 → compliance @11（停船后转合规柜台继续办理）
+
+【6】赔付清单与可解释余额 / 下一笔具体份额
+  账户 C：额度 max=10 已真实支付 paid=2 余额 balance=8
+    - 份额 SEED-C-12：2 @12 [paid] 错标期间客服已付部分赔付
+    + 接下来可退具体份额 C-NEXT-8 = 8
+  账户 D：额度 max=10 已真实支付 paid=10 余额 balance=0
+    - 份额 D-REF-10：10 @28 [paid] 错标扰乱的客服赔付，与 R 实物追回分开办理
+
+【7】两个柜台：名单模式、版本启用与离线回连三分类
+  柜台 north mode=whole-manifest 清账=是@19 实启版本=3 整份名单=[C2] 条目=[空] 同步次数=2
+  柜台 port mode=entry 清账=是@19 实启版本=1 整份名单=[空] 条目=[D:upsert@v1] 同步次数=1
+  柜台 compliance mode=entry 清账=否 实启版本=- 整份名单=[空] 条目=[空] 同步次数=0
+  名单 north v1 资料kind=active（仅收到/未启用） issued=[C] revoked=[] entries=-
+  名单 north v2 资料kind=received（仅收到/未启用） issued=[] revoked=[C] entries=-
+  名单 port v1 资料kind=active → 已实启 issued=[] revoked=[] entries=[{"ticket":"D","op":"upsert","order":"D"}]
+  名单 north v3 资料kind=received → 已实启 issued=[C2] revoked=[] entries=-
+  名单 port v2 资料kind=received（仅收到/未启用） issued=[] revoked=[] entries=[{"ticket":"D","op":"revoke"}]
+  回连包 sync-north-1 @19 @north：实领 1 / 归还 0 / 被拒 1 / 未写最终回执 1 / 去重 0
+      实领·n-c1 R C → matched-field-fact:ch1
+      被拒·n-c2 R C → DUPLICATE_VOUCHER_RESCAN
+      无最终回执·n-r1 R C → matched-field-handover:ch2
+  回连包 sync-port-1 @19 @port：实领 0 / 归还 0 / 被拒 1 / 未写最终回执 0 / 去重 0
+      被拒·p-r1 R D → ITEM_NOT_PHYSICALLY_PRESENT
+  回连包 sync-north-replay @19 @north：实领 0 / 归还 0 / 被拒 0 / 未写最终回执 0 / 去重 3
+  客服清账闸口拦截：ticket:C @14 → COUNTER_UNSETTLED（柜台 north 尚未清账（离线动作未回连结清）；不得就同一物件、同一张票或同一份赔付额度再发一张可兑现的承诺）
+
+【8】船期、锁定待运与半途交接 / 停船分支
+  船期 boat-a：出发 10 → 到达 15；已于 10 关船
+  船期 boat-b：出发 20 → 到达 26
+  船期 boat-c：出发 34 → 到达 40
+  交接单 tr-bk7-a：BK-7 → boat-a（named-replacement）状态=returned-to-waiting 锁定@9
+  交接单 tr-bk8-a：BK-8 → boat-a（named-replacement）状态=transferred-compliance 锁定@9
+  交接单 tr-r-b：R → boat-b（recovery，单 D）状态=arrived 锁定@19
+      回执 dock @19 号=DOCK-R-BOATB-19 north-dock→ferry:boat-b 
+      回执 midway @23 号=MID-R-BOATB-23 midway-2→ferry:boat-b 
+      回执 arrival @26 号=ARR-R-BOATB-26 ferry:boat-b→counter:port 
+
+【9】运营每日核对（码头待转箱 / 柜台在途权益 / 客服费用）
+  @40 汇总：码头待转 1 箱，船上在途 0 箱；赔付授权 20，已付 12，可退余额 8
+    码头/船：BK-7 dock:north-island transfer=tr-bk7-a state=returned-to-waiting 回执=0
+    权益：C2 replacement-promise desk=north status=fulfilled item=BK-1 accepted=true
+    权益：D2 replacement-promise desk=port status=waitlisted item=- accepted=false
+    权益：C2 pickup-collected desk=north status=in-recipient-hold item=BK-1 accepted=-
+    权益：D pickup-collected desk=port status=in-recipient-hold item=R accepted=-
+    费用：C cap=10 paid=2 balance=8
+    费用：D cap=10 paid=10 balance=0
+
+【10】重新联网后的实际领取裁决（一件已退、另一件丢失）
+◆ 裁决：预约 C（应寄 Q，办理柜台 north，快照时刻 16）实际可领
+  - [已接受指定替件] BK-1（承诺单 C2，accepted）：备用库存 north-island → 可凭承诺领取
+    已通知并接受的指定替件 BK-1，份额已耗，具名锁定受保护
+  - [不可领] Q 原件仍丢失：清点未找到，绑定窗结束后无封箱/交接记录，仍在追查
+◆ 裁决：预约 D（应寄 R，办理柜台 port，快照时刻 19）实际可领
+  - [原件] R：柜台 north → 尚不在本单柜台
+    原件当前位置 counter:north
+  - [无可用备用实物] D2：同一备用实物只够已接受承诺的另一人；本单可立即办理具体退款份额，或转等候（明确 ETA/船次）
+    · 退款：退款账户 D 额度 10/已付 0/可退余额 10，下一笔具体份额 D-NEXT-10=10
+    · 转等候：等候位 #1，ETA={"type":"stock-arrival","item":"BK-2","at":30,"site":"mainland"}；最迟船次 20
+  - [受保护不可领] BK-1 → 属于承诺 C2（为 C，accepted）：已通知到人并获接受的指定替件，不得因系统重新对上号或同级库存调换而被本单领取
+◆ 裁决：预约 D（应寄 R，办理柜台 port，快照时刻 26）实际可领
+  - [原件] R：柜台 port → 现在可在本单柜台领取；船链 tr-r-b/boat-b 状态 arrived，回执 dock:DOCK-R-BOATB-19、midway:MID-R-BOATB-23、arrival:ARR-R-BOATB-26
+    原件已在 port 柜台，凭有效票可领
+  - [无可用备用实物] D2：同一备用实物只够已接受承诺的另一人；本单可立即办理具体退款份额，或转等候（明确 ETA/船次）
+    · 退款：退款账户 D 额度 10/已付 0/可退余额 10，下一笔具体份额 D-NEXT-10=10
+    · 转等候：等候位 #1，ETA={"type":"stock-arrival","item":"BK-2","at":30,"site":"mainland"}；最迟船次 20
+  - [受保护不可领] BK-1 → 属于承诺 C2（为 C，fulfilled）：已通知到人并获接受的指定替件，不得因系统重新对上号或同级库存调换而被本单领取
+
+【11】场景不变量核验
+  ✅ 北屿未清账闸口拦截 —— COUNTER_UNSETTLED
+  ✅ k2a@7 queue 为 cb1 后旧签
+  ✅ k2b@8 pack 证实 R/PR-088/cb2
+  ✅ z9 无绑定不生效
+  ✅ 撕破纸签 PQ-077 印号仍可读并参与并案
+  ✅ 北屿实领类互证 ch1
+  ✅ 北屿被拒类单列
+  ✅ 北屿无最终回执动作与 ch2 实物记录并案
+  ✅ 新港离线拒收 R 不在柜被保留
+  ✅ 重复同步幂等
+  ✅ 北屿 v2 增量不能单独撤 C —— WHOLE_LIST_REQUIRED
+  ✅ 北屿整份 v3=[C2]
+  ✅ 新港收到 v2 撤回但未启用，D 仍在启用条目
+  ✅ Q 丢失
+  ✅ D2 分配无货 —— {"allocated":false,"code":"NO_AVAILABLE_STOCK","replacementId":"D2","reason":"同级备用实物已被已接受承诺占用或未在最迟船次前可达","candidates":[],"waitlistEta":{"type":"stock-arrival","item":"BK-2","at":30,"site":"mainland"},"refundAvailable":true}
+  ✅ 等候 ETA 指向 BK-2@30 —— {"type":"stock-arrival","item":"BK-2","at":30,"site":"mainland"}
+  ✅ D2 强取 BK-1 被承诺保护拦截 —— PROMISE_PROTECTED
+  ✅ C2 指定件未经客户同意不得同级替换 —— DESIGNATED_SUBSTITUTION_REQUIRES_CONSENT
+  ✅ D2 转等候第 1 位
+  ✅ D 的裁决给出立即退款具体份额 D-NEXT-10
+  ✅ D 的裁决登记等候位
+  ✅ C 裁决：BK-1 已接受且同站可领
+  ✅ C 实际领到 BK-1，C2 承诺履行、C 份额耗 1/1
+  ✅ C 裁决同时列明原件 Q 丢失不可领
+  ✅ boat-a 关船时两个具名件均未取得交接→漏装
+  ✅ BK-7 退回码头待运
+  ✅ BK-8 转合规柜台继续
+  ✅ 关船后不能再锁定 —— SAILING_CLOSED
+  ✅ 重联网后下一收件人 D 可实际领到原件 R（新港柜台，船链三回执）
+  ✅ D 裁决中 D2 仍无备用件、退款份额仍可办
+  ✅ D 已实际领到 R
+  ✅ D 赔付 10 已付、余额 0
+  ✅ C 赔付余额 8 且列出 C-NEXT-8
+  ✅ C 超额退款拦截（余额 8） —— REFUND_EXCEEDS_BALANCE
+  ✅ 终态码头待转只剩退回待运的 BK-7
+  ✅ 终态费用汇总 授权20/已付12/余额8
+==============================================================================
+
+演练核验汇总：
+  - /workspace/inputs.json: 33/33 项不变量通过，闸口拦截 2 次
+  - /workspace/profiles/contention.json: 36/36 项不变量通过，闸口拦截 1 次

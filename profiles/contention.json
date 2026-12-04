@@ -1,0 +1,57 @@
+{
+  "name": "第二套演练资料：北屿/新港双柜台、单备用件争抢、停船转合规",
+  "scenario": "contention",
+  "policy": { "freeReplacements": 1 },
+  "desks": [
+    { "id": "north", "name": "北屿便民柜台（老柜台·整份名单）", "mode": "whole-manifest", "site": "north-island" },
+    { "id": "port", "name": "新港陆端打包柜台（新柜台·条目名单）", "mode": "entry", "site": "mainland" },
+    { "id": "compliance", "name": "合规处理柜台", "mode": "entry", "site": "mainland" }
+  ],
+  "reads": [
+    { "id": "k2a", "tag": "K2", "scope": "queue", "at": 7 },
+    { "id": "k2b", "tag": "K2", "scope": "pack", "at": 8 },
+    { "id": "z9", "tag": "Z9", "scope": "pack", "at": 9 }
+  ],
+  "bindings": [
+    { "id": "cb1", "item": "Q", "paper": "PQ-077", "tag": "K2", "active": [1, 6] },
+    { "id": "cb2", "item": "R", "paper": "PR-088", "tag": "K2", "active": [8, 24] }
+  ],
+  "papers": [
+    { "id": "PQ-077", "printed": "PQ-077", "torn": true, "readable": true, "note": "纸签一角撕破，印号仍可辨识" },
+    { "id": "PR-088", "printed": "PR-088", "torn": false, "readable": true }
+  ],
+  "orders": [
+    { "id": "C", "item": "Q", "desk": "north", "at": 2, "recipient": "陈屿" },
+    { "id": "D", "item": "R", "desk": "port", "at": 5, "recipient": "林港" },
+    { "id": "C2", "replaces": "C", "status": "accepted", "item": "BK-1", "at": 12, "notifiedAt": 11, "acceptedAt": 12, "recipient": "陈屿" },
+    { "id": "D2", "replaces": "D", "status": "requested", "at": 13, "recipient": "林港" }
+  ],
+  "handover": [
+    { "id": "ch1", "item": "R", "order": "C", "kind": "collected", "desk": "north", "at": 14 },
+    { "id": "ch2", "item": "R", "order": "C", "kind": "returned", "desk": "north", "at": 18 }
+  ],
+  "stock": [
+    { "id": "BK-1", "grade": "replacement", "arrived": 6, "site": "north-island", "note": "唯一可用于两份预约的通用备用实物，已具名给 C2" },
+    { "id": "BK-2", "grade": "replacement", "arrived": 30, "site": "mainland", "note": "下一批复用替件，30 分才到陆端" },
+    { "id": "BK-7", "grade": "replacement", "arrived": 5, "site": "north-island", "pool": "dock-job", "note": "码头具名待运替件作业号" },
+    { "id": "BK-8", "grade": "replacement", "arrived": 5, "site": "north-island", "pool": "dock-job", "note": "码头具名待运替件作业号" }
+  ],
+  "manifests": [
+    { "desk": "north", "version": 1, "issued": ["C"], "at": 2, "kind": "active" },
+    { "desk": "north", "version": 2, "revoked": ["C"], "at": 14, "kind": "received" },
+    { "desk": "port", "version": 1, "entries": [{ "ticket": "D", "op": "upsert", "order": "D" }], "at": 5, "kind": "active" }
+  ],
+  "ferries": [
+    { "id": "boat-a", "depart": 10, "arrive": 15, "from": "north-island", "to": "mainland" },
+    { "id": "boat-b", "depart": 20, "arrive": 26, "from": "north-island", "to": "mainland" },
+    { "id": "boat-c", "depart": 34, "arrive": 40, "from": "north-island", "to": "mainland" }
+  ],
+  "exchanges": [
+    { "order": "C2", "item": "BK-1", "site": "north-island", "kind": "staged", "at": 15 },
+    { "order": "D2", "acceptable": ["replacement"], "latest": 20, "kind": "requested", "at": 13 }
+  ],
+  "refunds": [
+    { "order": "C", "max": 10, "paid": 2, "at": 12, "reason": "错标期间客服已付部分赔付" },
+    { "order": "D", "max": 10, "paid": 0, "at": 19, "reason": "D 单赔付额度已核准，尚未支付份额" }
+  ]
+}
